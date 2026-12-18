@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Olympiad Quest</title>
+<meta name="claude:search" content="A math quiz game for practicing SIMOC and SASMO style olympiad problems, with a Grade 1 track and a Grade 8 track. Players earn stars, build streaks and keep hearts. A wrong answer opens a step-by-step tutorial, and mistakes come back in a retry round. Similar to a kids' math practice game.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff7e6;--card:#ffffff;--ink:#2b2350;--mute:#6b6590;--pri:#5b3fd6;--pri-t:#ffffff;--ok:#1f9d55;--okbg:#dff5e8;--bad:#d6334a;--badbg:#fde4e8;--gold:#f5b400;--line:#e4dcc8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17132e;--card:#241e45;--ink:#f2efff;--mute:#a9a3d1;--pri:#8f78ff;--pri-t:#14102b;--ok:#4cd68a;--okbg:#17382a;--bad:#ff7088;--badbg:#42212b;--gold:#ffc933;--line:#3a3366}}
+:root[data-theme="dark"]{--bg:#17132e;--card:#241e45;--ink:#f2efff;--mute:#a9a3d1;--pri:#8f78ff;--pri-t:#14102b;--ok:#4cd68a;--okbg:#17382a;--bad:#ff7088;--badbg:#42212b;--gold:#ffc933;--line:#3a3366}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 Nunito,system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+h1,h2,h3,.big{font-family:"Baloo 2",system-ui,sans-serif;margin:0;line-height:1.1}
+h1{font-size:2.4rem;font-weight:800}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;margin:14px 0}
+.btn{font:700 1.05rem "Baloo 2",system-ui,sans-serif;background:var(--pri);color:var(--pri-t);border:0;border-radius:14px;padding:12px 20px;cursor:pointer;width:100%;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--line);box-shadow:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.grades{display:grid;gap:12px;margin-top:18px}
+.grade{text-align:left;display:flex;gap:14px;align-items:center;cursor:pointer;color:var(--ink);font:inherit}
+.grade .ic{font-size:2.6rem}
+.grade b{font:800 1.4rem "Baloo 2";display:block}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px;font:800 1.1rem "Baloo 2"}
+.bar{height:12px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--gold);transition:width .3s}
+.q{font:700 1.45rem/1.3 "Baloo 2";margin:6px 0 10px}
+.vis{font-size:2rem;letter-spacing:2px;margin-bottom:8px;word-break:break-word}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{font:700 1.3rem "Baloo 2";background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;padding:14px 8px;cursor:pointer;min-height:56px}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.bad{background:var(--badbg);border-color:var(--bad)}
+.opt:disabled{cursor:default}
+.tut{background:var(--badbg);border:2px solid var(--bad);border-radius:18px;padding:16px;margin-top:14px}
+.good{background:var(--okbg);border:2px solid var(--ok);border-radius:18px;padding:14px;margin-top:14px;font-weight:700}
+.tut ol{padding-left:22px;margin:8px 0}
+.tut li{margin:6px 0}
+.tip{background:var(--card);border-radius:12px;padding:10px 12px;margin:10px 0}
+.stars{font-size:2.4rem}
+.muted{color:var(--mute)}
+.row{display:flex;gap:10px;margin-top:12px}
+.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const BANK={1:{name:"Grade 1 · SIMOC"+" style",icon:"🐣"},8:{name:"Grade 8 · SASMO style",icon:"🚀"}};
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),P=x=>x[R(0,x.length-1)];
+const gcd=(a,b)=>b?gcd(b,a%b):a,lcm=(a,b)=>a/gcd(a,b)*b,fact=n=>n<2?1:n*fact(n-1);
+const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function mk(q,a,s,t,v,d){
+ const c=d||[a+1,a-1,a+2,a-2,a+10,a-10,a*2,a+R(3,9),a+5,a-3],o=[a];
+ for(const x of c){if(!o.includes(x)&&(typeof x!=='number'||x>=0))o.push(x);if(o.length==5)break}
+ return {q,v,a,s,t,o:sh(o)};
+}
+const range=n=>Array.from({length:n},(_,i)=>i);
+const G1=[
+()=>{const d=R(2,5),s=R(1,6);return mk(`What comes next? ${s}, ${s+d}, ${s+2*d}, ${s+3*d}, ?`,s+4*d,[`The numbers go up by ${d} each time.`,`${s+3*d} + ${d} = ${s+4*d}.`],"Find the jump between neighbours.")},
+()=>{const b=R(3,8),d=2*R(1,3),a=b+d;return mk(`Two numbers add up to ${a+b}. One is ${d} more than the other. What is the bigger number?`,a,[`Take away the extra ${d}: ${a+b} − ${d} = ${2*b}.`,`Now two equal numbers share ${2*b}, so each is ${b}.`,`The bigger one is ${b} + ${d} = ${a}.`],"Remove the difference to make two equal parts.")},
+()=>{const c=R(2,5),k=R(2,4);return mk(`A farm has ${c} chickens and ${k} cows. How many legs in all?`,2*c+4*k,[`Chickens: ${c} × 2 = ${2*c}.`,`Cows: ${k} × 4 = ${4*k}.`,`${2*c} + ${4*k} = ${2*c+4*k}.`],"Count each animal group separately.",'🐔'.repeat(c)+'🐄'.repeat(k))},
+()=>{const p=R(3,6),q=R(3,6);return mk(`Lin is number ${p} from the left and number ${q} from the right in a row. How many children are in the row?`,p+q-1,[`Lin is counted in both numbers.`,`${p} + ${q} = ${p+q} counts Lin twice.`,`Take away 1: ${p+q-1}.`],"Draw the row and mark the child.")},
+()=>{const n=R(3,9),d=R(2,6);return mk(`Ann has ${n} sweets. Bob has ${d} more than Ann. How many sweets do they have together?`,2*n+d,[`Bob has ${n} + ${d} = ${n+d}.`,`Together: ${n} + ${n+d} = ${2*n+d}.`],"Work out each person first.")},
+()=>{const a=R(12,40),n=R(5,12);return mk(`How many whole numbers are between ${a} and ${a+n+1}? (Do not count ${a} or ${a+n+1}.)`,n,[`The numbers are ${a+1}, ${a+2}, … , ${a+n}.`,`${a+n} − ${a+1} + 1 = ${n}.`],"Subtract, then add 1.")},
+()=>{const a=R(2,4),b=R(2,5);return mk(`Mei has ${a} coins of 10¢ and ${b} coins of 5¢. How many cents does she have?`,10*a+5*b,[`${a} × 10 = ${10*a}.`,`${b} × 5 = ${5*b}.`,`${10*a} + ${5*b} = ${10*a+5*b}.`],"Group the same coins together.")},
+()=>{const c=R(2,6),k=R(3,5);return mk(`${k} pencils cost ${c*k} dollars. How much do ${k+2} pencils cost?`,c*(k+2),[`One pencil costs ${c*k} ÷ ${k} = ${c} dollars.`,`${k+2} pencils: ${k+2} × ${c} = ${c*(k+2)} dollars.`],"Find the price of ONE first.")},
+()=>{const n=R(3,6);return mk(`${n} friends each shake hands once with every other friend. How many handshakes?`,n*(n-1)/2,[`Each person shakes ${n-1} hands.`,`${n} × ${n-1} = ${n*(n-1)}, but each handshake was counted twice.`,`${n*(n-1)} ÷ 2 = ${n*(n-1)/2}.`],"Count pairs, not people.")},
+()=>{const h=R(6,11),d=Math.ceil((h-3)/2)+1;return mk(`A snail climbs 3 steps each day and slips back 1 step each night. The wall has ${h} steps. On which day does it reach the top?`,d,[`Each full day and night the snail gains 2 steps.`,`At the start of day ${d} it is at step ${2*(d-1)}, and it climbs 3 more: ${2*(d-1)+3}.`,`That reaches ${h} for the first time on day ${d}.`],"The last climb has no slip back.")},
+()=>{const p=R(3,6),t=R(2,4);return mk(`A ribbon is cut into ${p} pieces. Each cut takes ${t} minutes. How many minutes in all?`,(p-1)*t,[`${p} pieces need ${p-1} cuts.`,`${p-1} × ${t} = ${(p-1)*t} minutes.`],"Pieces are always one more than cuts.")},
+()=>{const d=P([2,3,5]),n=R(3,6);return mk(`Trees are planted every ${d} metres along a ${d*n}-metre path, including both ends. How many trees?`,n+1,[`There are ${d*n} ÷ ${d} = ${n} gaps.`,`Trees = gaps + 1 = ${n+1}.`],"Fence posts: one more than the gaps.")},
+()=>{const n=R(6,12);return mk(`Find 1 + 2 + 3 + … + ${n}.`,n*(n+1)/2,[`Pair first and last: 1 + ${n} = ${n+1}, 2 + ${n-1} = ${n+1}, and so on.`,`Every pair makes ${n+1}, and there are ${n} ÷ 2 pairs.`,`${n} × ${n+1} ÷ 2 = ${n*(n+1)/2}.`],"Pair up the ends.")},
+()=>{const x=R(7,10);return mk(`In 3 years Ben will be ${x} years old. How old was Ben 2 years ago?`,x-5,[`Now: ${x} − 3 = ${x-3}.`,`2 years ago: ${x-3} − 2 = ${x-5}.`],"Move forward and back on a number line.")},
+()=>{const n=P([2,3]);return mk(`How many squares of all sizes are in a ${n}×${n} grid?`,n==2?5:14,[`Small squares: ${n*n}.`,`Now count the bigger squares, size by size.`,n==2?`4 + 1 = 5.`:`9 + 4 (the 2×2 ones) + 1 (the big one) = 14.`],"Count by size.",('⬜'.repeat(n)+'\n').repeat(n).replace(/\n/g,' '))},
+()=>{const D=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],i=R(0,6),k=R(9,20),a=D[(i+k)%7];return mk(`Today is ${D[i]}. What day will it be in ${k} days?`,a,[`A week has 7 days, so days repeat.`,`${k} = 7 × ${Math.floor(k/7)} + ${k%7}.`,`Move ${k%7} day(s) on from ${D[i]}: ${a}.`],"Remove whole weeks, keep the leftover.","",sh(D.filter(x=>x!=a)).slice(0,4))},
+()=>{const a=R(2,4),b=R(2,4);return mk(`1 🍎 weighs the same as ${a} 🍪. 1 🍐 weighs the same as ${b} 🍎. How many 🍪 weigh the same as 1 🍐?`,a*b,[`1 🍐 = ${b} 🍎.`,`Each 🍎 = ${a} 🍪.`,`${b} × ${a} = ${a*b} 🍪.`],"Swap one thing for another, step by step.")},
+()=>{const s=R(1,5);return mk(`What comes next? ${s}, ${s+2}, ${s+1}, ${s+3}, ${s+2}, ${s+4}, ?`,s+3,[`Take every second number: ${s}, ${s+1}, ${s+2} go up by 1.`,`The others: ${s+2}, ${s+3}, ${s+4} also go up by 1.`,`The 7th number is in the first line: ${s+3}.`],"Split the pattern into two lines.")},
+()=>{const p=R(3,7),k=R(2,6);return mk(`Lily is number ${p} in a queue. ${k} children stand behind her. How many children are in the queue?`,p+k,[`Up to and including Lily: ${p}.`,`${p} + ${k} = ${p+k}.`],"Count Lily herself!")},
+()=>{const a=R(2,5),b=R(1,4);return mk(`A pencil costs ${a} dollars. An eraser costs ${b} dollars more. How much for 2 pencils and 1 eraser?`,3*a+b,[`Eraser: ${a} + ${b} = ${a+b}.`,`2 pencils: ${2*a}.`,`${2*a} + ${a+b} = ${3*a+b} dollars.`],"Find each price, then total.")},
+()=>{const d=R(4,6);return mk(`A plant has 1 leaf on Day 1. The leaves double every day. How many leaves on Day ${d}?`,2**(d-1),[`Doubling each day: ${range(d).map(i=>2**i).join(', ')}.`,`Day ${d} has ${2**(d-1)} leaves.`],"Write out each day.")},
+()=>{const c=R(2,5);return mk(`A drawer has many socks in ${c} colours. In the dark, what is the fewest socks you must take to be SURE of a matching pair?`,c+1,[`Worst luck: you take one of each colour, ${c} socks, all different.`,`The next sock must match one of them: ${c} + 1 = ${c+1}.`],"Imagine the worst case.")},
+()=>{const t=R(4,8);return mk(`How many two-digit numbers have a tens digit of ${t} and a ones digit smaller than ${t}?`,t,[`The ones digit can be ${range(t).join(', ')}.`,`That is ${t} choices.`],"List them carefully.")},
+()=>{const n=R(3,5),w=[0,1,2,3,5,8][n];return mk(`Kai climbs a staircase of ${n} steps, taking 1 or 2 steps at a time. How many different ways can he climb it?`,w,[`1 step: 1 way. 2 steps: 2 ways (1+1 or 2).`,`Ways to reach a step = ways to reach the step before + ways to reach the one before that.`,`Sequence: 1, 2, 3, 5, 8 … so ${n} steps give ${w} ways.`],"Build up from small cases.")},
+()=>{const a=R(3,6),b=R(2,5);return mk(`There are ${a+b} birds on a tree. ${a} fly away, then ${a+1} more land. How many birds are on the tree now?`,b+a+1,[`After ${a} fly away: ${a+b} − ${a} = ${b}.`,`Then ${a+1} land: ${b} + ${a+1} = ${a+b+1}.`],"Follow the story one step at a time.","🐦".repeat(Math.min(a+b,9)))}
+];
+const G8=[
+()=>{const n=R(2,6);return mk(`Find x if √(x + √(x + √(x + …))) = ${n}.`,n*n-n,[`The pattern repeats forever, so the part under the first root also equals ${n}: √(x + ${n}) = ${n}.`,`Square both sides: x + ${n} = ${n*n}.`,`x = ${n*n} − ${n} = ${n*n-n}.`],"Replace the repeating part by its value.")},
+()=>{const s=R(8,15);return mk(`How many different rectangles with whole-number sides have perimeter ${2*s} cm? (A 3×5 is the same as a 5×3.)`,Math.floor(s/2),[`Length + width = ${s}.`,`The shorter side can be 1, 2, … up to ${Math.floor(s/2)} (it cannot be longer than the other side).`,`So there are ${Math.floor(s/2)} rectangles.`],"List by the shorter side.")},
+()=>{const b=P([2,3,7,8]),n=R(30,2030),C={2:[2,4,8,6],3:[3,9,7,1],7:[7,9,3,1],8:[8,4,2,6]}[b],a=C[(n-1)%4];return mk(`What is the last digit of ${b}^${n}?`,a,[`Last digits of powers of ${b} cycle every 4: ${C.join(', ')}.`,`${n} ÷ 4 leaves remainder ${n%4}.`,`Remainder ${n%4} means position ${n%4||4} in the cycle: ${a}.`],"Find the cycle, use the remainder.")},
+()=>{const n=P([25,50,60,75,100,120]),z=Math.floor(n/5)+Math.floor(n/25)+Math.floor(n/125);return mk(`How many zeros are at the end of ${n}! (that is 1 × 2 × 3 × … × ${n})?`,z,[`Each zero needs a factor 10 = 2 × 5. There are plenty of 2s, so count the 5s.`,`Multiples of 5: ${Math.floor(n/5)}. Multiples of 25 add one more 5 each: ${Math.floor(n/25)}. Multiples of 125: ${Math.floor(n/125)}.`,`Total: ${z}.`],"Count factors of 5.")},
+()=>{const n=P([72,180,360,600,900,1200,1260]);let m=n,d=1,f=[];for(let p=2;p<=m;p++){let e=0;while(m%p==0){m/=p;e++}if(e){d*=e+1;f.push(p+(e>1?'^'+e:''))}}return mk(`How many positive divisors does ${n} have?`,d,[`Prime factorise: ${n} = ${f.join(' × ')}.`,`Add 1 to each exponent (no exponent means 1) and multiply.`,`The answer is ${d}.`],"Divisors = product of (exponent + 1).")},
+()=>{const k=R(12,60),a=(1+11*(k-1))%100,s=String(a).padStart(2,'0');return mk(`What are the last two digits of 1 + 11 + 111 + … when there are ${k} terms (the last term has ${k} digits)?`,s,[`Every term with 2 or more digits ends in 11.`,`Last two digits come from 1 + 11 × ${k-1} = ${1+11*(k-1)}.`,`Keep the last two digits: ${s}.`],"Only the last two digits matter.","",[11,1,10,-11,22].map(x=>String(((a+x)%100+100)%100).padStart(2,'0')))},
+()=>{const n=R(5,30);return mk(`Find 1/(1×2) + 1/(2×3) + 1/(3×4) + … + 1/(${n}×${n+1}).`,`${n}/${n+1}`,[`Write each term as 1/k − 1/(k+1).`,`The sum is (1 − 1/2) + (1/2 − 1/3) + … and the middle terms cancel.`,`Left: 1 − 1/${n+1} = ${n}/${n+1}.`],"Telescoping: split each fraction.","",[`${n-1}/${n}`,`${n}/${n+2}`,`${n+1}/${n+2}`,`1`])},
+()=>{const n=P([8,9,10,12,15,18,20,24]);return mk(`What is each interior angle of a regular ${n}-sided polygon, in degrees?`,180-360/n,[`The exterior angles of any polygon add to 360°.`,`Each exterior angle: 360 ÷ ${n} = ${360/n}°.`,`Interior angle: 180 − ${360/n} = ${180-360/n}°.`],"Exterior angles sum to 360°.")},
+()=>{const k=R(3,9),e=P([2,3]),v=e==2?k*k-2:k**3-3*k;return mk(`If x + 1/x = ${k}, find x${e==2?'²':'³'} + 1/x${e==2?'²':'³'}.`,v,e==2?[`Square both sides: x² + 2 + 1/x² = ${k*k}.`,`x² + 1/x² = ${k*k} − 2 = ${v}.`]:[`Cube both sides: x³ + 3x + 3/x + 1/x³ = ${k**3}.`,`3x + 3/x = 3 × ${k} = ${3*k}.`,`x³ + 1/x³ = ${k**3} − ${3*k} = ${v}.`],"Square or cube the given sum.")},
+()=>{const a=R(1,8),b=R(2,9),s=a+b,p=a*b;return mk(`If a + b = ${s} and ab = ${p}, find a³ + b³.`,a**3+b**3,[`Use a³ + b³ = (a + b)³ − 3ab(a + b).`,`(${s})³ = ${s**3} and 3 × ${p} × ${s} = ${3*p*s}.`,`${s**3} − ${3*p*s} = ${a**3+b**3}.`],"Memorise the sum-of-cubes identity.")},
+()=>{const m=R(10,30),x=(5-(4*m)%5)%5+5*R(1,4),v=(4*m+x)/5;return mk(`The average of 4 numbers is ${m}. A fifth number, ${x}, is added. What is the new average?`,v,[`Old total = 4 × ${m} = ${4*m}.`,`New total = ${4*m} + ${x} = ${4*m+x}.`,`New average = ${4*m+x} ÷ 5 = ${v}.`],"Average × count = total.")},
+()=>{const p=P([10,20,30,40,50]),q=p*p/100;return mk(`A price goes up by ${p}% and then goes down by ${p}%. What is the overall change?`,`−${q}%`,[`Start at 100. After +${p}%: ${100+p}.`,`${p}% of ${100+p} is ${(100+p)*p/100}, so ${100+p} − ${(100+p)*p/100} = ${100-q}.`,`${100-q} is ${q} below 100: −${q}%.`],"The second % applies to a new base.","",["0%",`+${q}%`,`−${p}%`,`−${q+5}%`])},
+()=>{const a=R(5,12),b=R(a+1,a+8);return mk(`Two sides of a triangle are ${a} and ${b}. How many whole-number lengths can the third side have?`,2*a-1,[`The third side is more than ${b} − ${a} = ${b-a}.`,`It is less than ${b} + ${a} = ${a+b}.`,`From ${b-a+1} to ${a+b-1}: ${2*a-1} values.`],"Between the difference and the sum.")},
+()=>{const n=R(8,14);return mk(`How many diagonals does a polygon with ${n} sides have?`,n*(n-3)/2,[`Each vertex joins to ${n-3} others by a diagonal (not itself or its 2 neighbours).`,`${n} × ${n-3} = ${n*(n-3)}, counting each diagonal twice.`,`${n*(n-3)} ÷ 2 = ${n*(n-3)/2}.`],"Count from one vertex, then halve.")},
+()=>{const s=R(5,12),y=R(2,6),T=5*s+2*y;return mk(`A father is 4 times as old as his son. In ${y} years the sum of their ages will be ${T}. How old is the son now?`,s,[`Now: son = s, father = 4s, total 5s.`,`In ${y} years each gains ${y}: total = 5s + ${2*y} = ${T}.`,`5s = ${T-2*y}, so s = ${s}.`],"Write the sum of ages as an equation.")},
+()=>{const [a,b]=P([[12,6],[10,15],[20,30],[6,3],[24,8]]),t=a*b/(a+b);return mk(`Pipe A fills a tank in ${a} hours and pipe B fills it in ${b} hours. How many hours do they take together?`,t,[`In 1 hour A fills 1/${a} and B fills 1/${b}.`,`Together: 1/${a} + 1/${b} = ${a+b}/${a*b} per hour.`,`Time = ${a*b}/${a+b} = ${t} hours.`],"Add rates, not times.")},
+()=>{const [u,v]=P([[40,60],[30,60],[20,30],[60,90],[30,45]]),D=lcm(u,v),V=2*u*v/(u+v);return mk(`A car drives to town at ${u} km/h and returns by the same road at ${v} km/h. What is its average speed in km/h?`,V,[`Pick a one-way distance of ${D} km.`,`Times: ${D}/${u} + ${D}/${v} = ${D/u} + ${D/v} = ${D/u+D/v} hours.`,`Average speed = ${2*D} ÷ ${D/u+D/v} = ${V} km/h (not the simple average!).`],"Average speed = total distance ÷ total time.")},
+()=>{const n=P([5,7,9]),m=R(10,40);return mk(`The sum of ${n} consecutive whole numbers is ${n*m}. What is the largest of them?`,m+(n-1)/2,[`The middle number is the average: ${n*m} ÷ ${n} = ${m}.`,`There are ${(n-1)/2} numbers above the middle.`,`Largest = ${m} + ${(n-1)/2} = ${m+(n-1)/2}.`],"The middle number equals the average.")},
+()=>{const s=R(3,9);return mk(`How many three-digit numbers have digits that add up to ${s}?`,s*(s+1)/2,[`List by the hundreds digit h (from 1 to ${s}). Then tens + ones = ${s} − h.`,`For h = 1 there are ${s} ways, for h = 2 there are ${s-1}, and so on down to 1.`,`${s} + ${s-1} + … + 1 = ${s*(s+1)/2}.`],"Organise the list by the first digit.")},
+()=>{const x=R(8,20),y=R(1,x-1);return mk(`If x + y = ${x+y} and x − y = ${x-y}, what is xy?`,x*y,[`Add the equations: 2x = ${2*x}, so x = ${x}.`,`Then y = ${x+y} − ${x} = ${y}.`,`xy = ${x} × ${y} = ${x*y}.`],"Add and subtract the equations.")},
+()=>{const a=R(3,12),k=P([4,8,16]);return mk(`2^${a} added ${k} times (2^${a} + 2^${a} + … with ${k} terms) equals 2^n. Find n.`,a+Math.log2(k),[`${k} copies of 2^${a} is ${k} × 2^${a}.`,`${k} = 2^${Math.log2(k)}.`,`2^${Math.log2(k)} × 2^${a} = 2^${a+Math.log2(k)}, so n = ${a+Math.log2(k)}.`],"Write the multiplier as a power of 2.")},
+()=>{const lo=R(20,200),hi=lo+R(150,600),a=Math.ceil(Math.sqrt(lo)),b=Math.floor(Math.sqrt(hi));return mk(`How many perfect squares are between ${lo} and ${hi} (inclusive)?`,b-a+1,[`The smallest square ≥ ${lo} is ${a}² = ${a*a}.`,`The largest square ≤ ${hi} is ${b}² = ${b*b}.`,`Squares of ${a} to ${b}: ${b} − ${a} + 1 = ${b-a+1}.`],"Find the first and last square.")},
+()=>{const h=R(1,11);let a=Math.abs(30*h-165);if(a>180)a=360-a;return mk(`What is the smaller angle between the clock hands at ${h}:30, in degrees?`,a,[`The minute hand is at 6, which is 180° from 12.`,`The hour hand is at ${30*h+15}° from 12 (30° per hour, plus 15° for half an hour).`,`Difference: |${30*h+15} − 180| = ${Math.abs(30*h+15-180)}°, smaller angle ${a}°.`],"Hour hand moves 0.5° per minute.")},
+()=>{const [x,y,z]=P([[3,4,5],[5,12,13],[8,15,17],[7,24,25]]),k=R(1,3);return mk(`A right triangle has legs ${x*k} cm and ${y*k} cm. What is its perimeter in cm?`,(x+y+z)*k,[`Pythagoras: hypotenuse² = ${x*k}² + ${y*k}² = ${(x*x+y*y)*k*k}.`,`Hypotenuse = ${z*k} cm.`,`Perimeter = ${x*k} + ${y*k} + ${z*k} = ${(x+y+z)*k} cm.`],"Spot the Pythagorean triple.")},
+()=>{const a=R(2,9),d=R(2,5),n=2*R(5,10),S=n/2*(2*a+(n-1)*d);return mk(`An arithmetic sequence starts ${a}, ${a+d}, ${a+2*d}, … Find the sum of its first ${n} terms.`,S,[`Last term = ${a} + ${n-1} × ${d} = ${a+(n-1)*d}.`,`Sum = n × (first + last) ÷ 2.`,`${n} × (${a} + ${a+(n-1)*d}) ÷ 2 = ${S}.`],"Sum = n(first + last)/2.")},
+()=>{const w=P(['APPLE','BANANA','SASMO','ALGEBRA','MATHS','OLYMPIAD']),c={};for(const ch of w)c[ch]=(c[ch]||0)+1;let v=fact(w.length);for(const k in c)v/=fact(c[k]);const rep=Object.entries(c).filter(e=>e[1]>1).map(e=>`${e[0]} appears ${e[1]} times`);return mk(`How many different arrangements are there of the letters in the word ${w}?`,v,[`${w.length} letters give ${w.length}! = ${fact(w.length)} arrangements if all were different.`,rep.length?`Repeated letters: ${rep.join(', ')}. Divide by the factorial of each repeat.`:`No letter repeats, so no division is needed.`,`Answer: ${v}.`],"Divide by repeats.")},
+()=>{const [a,b]=P([[12,18],[8,20],[15,25],[14,21],[24,36]]);return mk(`Two bells ring together at 12:00. One rings every ${a} minutes, the other every ${b} minutes. After how many minutes do they next ring together?`,lcm(a,b),[`We need the lowest common multiple of ${a} and ${b}.`,`gcd(${a}, ${b}) = ${gcd(a,b)}.`,`LCM = ${a} × ${b} ÷ ${gcd(a,b)} = ${lcm(a,b)} minutes.`],"Use LCM = product ÷ gcd.")},
+()=>{const m=P([[3,4,5],[4,6,9],[2,3,7],[5,6,10]]),r=R(1,Math.min(...m)-1),L=m.reduce(lcm);return mk(`What is the smallest number greater than ${r} that leaves remainder ${r} when divided by each of ${m.join(', ')}?`,L+r,[`The number minus ${r} must be a multiple of ${m.join(', ')}.`,`LCM(${m.join(', ')}) = ${L}.`,`Number = ${L} + ${r} = ${L+r}.`],"Subtract the remainder, use the LCM.")}
+];
+const logic=n=>()=>{const nm=sh(['Ann','Ben','Cy','Dee','Eli','Fay']).slice(0,n),k=R(2,n-1),cl=sh(range(n-1).map(i=>`${nm[i]} is taller than ${nm[i+1]}.`));return mk(`${cl.join(' ')} Who is number ${k} from the tallest?`,nm[k-1],[`Link the clues into one line, tallest to shortest: ${nm.join(' > ')}.`,`Number ${k} from the tallest is ${nm[k-1]}.`],"Chain the clues into one line.","",sh(nm.filter(x=>x!=nm[k-1])).slice(0,4))};
+G1.push(
+()=>{const e=P(['🍎','🍌','🍐']),s=Array.from({length:R(9,14)},()=>P([e,'⭐','🐟'])),n=s.filter(x=>x==e).length;return mk(`How many ${e} are there?`,n,[`Touch each ${e} once and count them: ${n}.`],"Count slowly, one at a time.",s.join(''))},
+()=>{const a=R(14,20),b=R(2,5),c=R(3,6);return mk(`${a} − ${b} − ${c} = ?`,a-b-c,[`${a} − ${b} = ${a-b}.`,`${a-b} − ${c} = ${a-b-c}.`],"Go left to right.")},
+()=>{const n=[];while(n.length<5){const x=R(10,99);if(!n.includes(x))n.push(x)}const a=Math.max(...n);return mk(`Which is the biggest number?`,a,[`Compare the tens digits first.`,`If the tens are equal, compare the ones.`,`The biggest is ${a}.`],"Tens first, then ones.","",n.filter(x=>x!=a))},
+()=>{const k=R(5,8);return mk(`Figure 1 has 1 dot. Figure 2 has 4 dots. Figure 3 has 9 dots. How many dots does Figure ${k} have?`,k*k,[`1 = 1×1, 4 = 2×2, 9 = 3×3.`,`Figure ${k} has ${k} × ${k} = ${k*k} dots.`],"Look for square numbers.")},
+()=>{const a=R(2,6),b=R(2,6);return mk(`🍎 + 🍎 = ${2*a}. 🍎 + 🍌 = ${a+b}. What does 🍌 equal?`,b,[`🍎 + 🍎 = ${2*a}, so 🍎 = ${a}.`,`${a} + 🍌 = ${a+b}, so 🍌 = ${b}.`],"Find the easy symbol first.")},
+logic(5),
+()=>{const m=R(4,15);return mk(`Three numbers in a row (like 5, 6, 7) add up to ${3*m}. What is the biggest of them?`,m+1,[`The middle number is ${3*m} ÷ 3 = ${m}.`,`The biggest is ${m} + 1 = ${m+1}.`],"The middle number is the average.")},
+()=>{const s=R(5,9);return mk(`How many two-digit numbers have digits that add up to ${s}?`,s,[`The tens digit can be ${range(s).map(i=>i+1).join(', ')}.`,`The ones digit is ${s} − tens, so every choice works.`,`That is ${s} numbers.`],"List them in order.")},
+logic(6),
+()=>{const T=R(10,16),a=R(T-3,T-1),b=R(T-4,T-1);return mk(`${T} children are in a club. ${a} like apples and ${b} like bananas. Everyone likes at least one. How many like both?`,a+b-T,[`Add: ${a} + ${b} = ${a+b}.`,`That is ${a+b-T} more than ${T}, so that many children were counted twice.`,`${a+b-T} like both.`],"Overlap = total of both groups − everyone.")},
+()=>{const a=R(2,5),b=R(2,5),c=R(2,6);return mk(`🍎 + 🍎 + 🍎 = ${3*a}. 🍎 + 🍌 = ${a+b}. 🍌 + 🍐 = ${b+c}. What does 🍐 equal?`,c,[`3 × 🍎 = ${3*a}, so 🍎 = ${a}.`,`${a} + 🍌 = ${a+b}, so 🍌 = ${b}.`,`${b} + 🍐 = ${b+c}, so 🍐 = ${c}.`],"Solve one symbol at a time.")},
+()=>{const k=R(7,10);return mk(`Figure 1 has 1 dot, Figure 2 has 3, Figure 3 has 6, Figure 4 has 10. How many dots in Figure ${k}?`,k*(k+1)/2,[`Each figure adds one more than the last time: +2, +3, +4, …`,`Figure ${k} = 1 + 2 + … + ${k}.`,`${k} × ${k+1} ÷ 2 = ${k*(k+1)/2}.`],"These are triangle numbers.")}
+);
+G8.push(
+()=>{const g=R(4,10),b=2*g-1,N=b+g;return mk(`There are ${N} students in a class. If one more boy joins, there will be twice as many boys as girls. What is the product of the number of boys and the number of girls now?`,b*g,[`Let girls = g, so boys now = ${N} − g. With one more boy: ${N} − g + 1 = 2g.`,`3g = ${N+1}, so g = ${g} and boys = ${b}.`,`Product = ${b} × ${g} = ${b*g}.`],"Turn the sentence into an equation.")},
+()=>{const n=R(5,12);return mk(`${n} players are in a tournament. Every two players play each other exactly once. How many games are played?`,n*(n-1)/2,[`Each player plays ${n-1} games.`,`${n} × ${n-1} = ${n*(n-1)} counts each game twice.`,`${n*(n-1)} ÷ 2 = ${n*(n-1)/2}.`],"Count pairs, not people.")},
+()=>{const k=R(8,15);return mk(`Figure 1 has 1 dot. Figure 2 has 1+3+1 = 5 dots. Figure 3 has 1+3+5+3+1 = 13 dots. How many dots does Figure ${k} have?`,k*k+(k-1)**2,[`The rows go 1, 3, 5, … up to ${2*k-1} and then back down.`,`Going up: ${k}² = ${k*k}. Coming down: ${k-1}² = ${(k-1)**2}.`,`Total = ${k*k} + ${(k-1)**2} = ${k*k+(k-1)**2}.`],"The sum of the first n odd numbers is n².")},
+()=>{const A=R(5,9),B=R(1,A-1);return mk(`A and B are digits. The two-digit numbers AB and BA add up to ${11*(A+B)}, and A − B = ${A-B}. What is A × B?`,A*B,[`AB + BA = 10A + B + 10B + A = 11(A + B).`,`So A + B = ${A+B}. With A − B = ${A-B}: A = ${A} and B = ${B}.`,`A × B = ${A*B}.`],"Write the numbers with place values.")},
+()=>{const s=P([2,3,4]),L=s*R(5,10),W=s*R(4,8);return mk(`A ${L} m by ${W} m floor is covered with square tiles of side ${s} m. How many tiles are needed?`,L*W/(s*s),[`Tiles along the length: ${L} ÷ ${s} = ${L/s}.`,`Along the width: ${W} ÷ ${s} = ${W/s}.`,`${L/s} × ${W/s} = ${L*W/(s*s)}.`],"Count along each side.")},
+()=>{const m=R(10,40)*2;return mk(`The sum of five consecutive even numbers is ${5*m}. What is the smallest of them?`,m-4,[`The middle number is ${5*m} ÷ 5 = ${m}.`,`The numbers are ${m-4}, ${m-2}, ${m}, ${m+2}, ${m+4}.`,`Smallest: ${m-4}.`],"The middle number is the average.")},
+()=>{const k=R(3,8),c=R(3,5);return mk(`A bag has many balls in ${c} colours. What is the fewest balls you must take out without looking to be SURE of ${k} balls of the same colour?`,c*(k-1)+1,[`Worst case: ${k-1} balls of every colour, ${c} × ${k-1} = ${c*(k-1)} balls, and no colour has ${k} yet.`,`One more ball finishes it: ${c*(k-1)+1}.`],"Pigeonhole: plan for the worst case.")},
+()=>{const n=R(10,40);return mk(`What is the sum of the digits of 10^${n} − 7?`,9*(n-1)+3,[`10^${n} is 1 followed by ${n} zeros.`,`Subtracting 7 gives ${n-1} nines then a 3 (like 1000 − 7 = 993).`,`Digit sum = 9 × ${n-1} + 3 = ${9*(n-1)+3}.`],"Test the pattern with 1000 − 7.")},
+()=>{const [a,b]=P([[3,4],[4,6],[5,7],[6,8],[4,10]]),N=R(10,30)*10,l=lcm(a,b),x=Math.floor(N/a),y=Math.floor(N/b),z=Math.floor(N/l);return mk(`How many whole numbers from 1 to ${N} are divisible by ${a} or ${b} (or both)?`,x+y-z,[`Divisible by ${a}: ${x}. Divisible by ${b}: ${y}.`,`Divisible by both means divisible by ${l}: ${z}, which was counted twice.`,`${x} + ${y} − ${z} = ${x+y-z}.`],"Add, then remove the overlap.")},
+()=>{const n=R(3,8),t=P([1,2,0]),v=t==1?6*(n-2)**2:t==2?12*(n-2):(n-2)**3,w=['no painted face','exactly 1 painted face','exactly 2 painted faces'][t];return mk(`A ${n}×${n}×${n} cube is painted red on the outside and cut into ${n**3} unit cubes. How many unit cubes have ${w}?`,v,t==1?[`Each face has an inner ${n-2}×${n-2} block of such cubes: ${(n-2)**2}.`,`6 faces: 6 × ${(n-2)**2} = ${v}.`]:t==2?[`Cubes on an edge (not a corner) have 2 painted faces.`,`Each of the 12 edges has ${n-2} of them: ${v}.`]:[`Remove the outer layer; an inner ${n-2}×${n-2}×${n-2} cube remains.`,`${n-2}³ = ${v}.`],"Sort cubes by position: corner, edge, face, inside.")},
+()=>{const n=R(4,8),v=n*(n+1)*(2*n+1)/6;return mk(`How many squares of all sizes are on a ${n}×${n} chessboard?`,v,[`Side 1: ${n*n} squares, side 2: ${(n-1)**2}, … down to 1 square of side ${n}.`,`Add ${range(n).map(i=>(i+1)**2).join(' + ')}.`,`Total ${v}.`],"Count size by size.")},
+()=>{const n=R(4,8);return mk(`${n} married couples are at a party. Everyone shakes hands once with each person except their own partner. How many handshakes are there?`,2*n*(n-1),[`${2*n} people make ${2*n} × ${2*n-1} ÷ 2 = ${n*(2*n-1)} possible pairs.`,`Remove the ${n} couples who do not shake.`,`${n*(2*n-1)} − ${n} = ${2*n*(n-1)}.`],"All pairs minus forbidden pairs.")},
+()=>{const [a,b]=P([[2,3],[3,6],[4,12],[3,4],[5,10]]),L=lcm(a,b),x=L*R(1,4),c=x/a+x/b;return mk(`Solve: x/${a} + x/${b} = ${c}.`,x,[`Multiply both sides by ${L} to clear fractions.`,`${L/a}x + ${L/b}x = ${c*L}.`,`${L/a+L/b}x = ${c*L}, so x = ${x}.`],"Clear fractions with the LCM.")},
+()=>{const a=R(2,9),x=R(3,12),b=R(1,15);return mk(`Solve: ${a}x + ${b} = ${a*x+b}.`,x,[`Subtract ${b} from both sides: ${a}x = ${a*x}.`,`Divide by ${a}: x = ${x}.`],"Undo + first, then ×.")},
+()=>{const o=R(1,8)*20,d=P([10,20,25,30]);return mk(`A jacket costs $${o}. It is on sale for ${d}% off. What is the sale price in dollars?`,o*(100-d)/100,[`Discount: ${d}% of ${o} = ${o*d/100}.`,`${o} − ${o*d/100} = ${o*(100-d)/100}.`],"Find the discount, then subtract.")},
+()=>{const b=R(30,90),a=b+R(2,4);return mk(`Calculate ${a}² − ${b}² without a calculator.`,a*a-b*b,[`Use a² − b² = (a − b)(a + b).`,`(${a} − ${b})(${a} + ${b}) = ${a-b} × ${a+b}.`,`= ${a*a-b*b}.`],"Difference of two squares.")},
+()=>{const A=R(3,9)*10;return mk(`In how many ways can you pay exactly ${A}¢ using only 5¢ and 10¢ coins?`,A/10+1,[`Choose how many 10¢ coins: 0, 1, 2, …, ${A/10}.`,`The rest is paid with 5¢ coins, so each choice works.`,`${A/10+1} ways.`],"Fix the number of big coins first.")}
+);
+const LV={1:{easy:[0,4,5,6,13,18,19,24,25,26,27],medium:[1,2,3,7,10,11,12,15,16,22,28,29,30,31,32],nightmare:[8,9,14,17,20,21,23,33,34,35,36,12,3,10]},
+8:{easy:[7,10,11,14,19,22,23,26,1,15,29,32,33,40,41,42],medium:[12,13,16,17,20,21,24,25,18,2,4,28,30,31,34,36,37,43,44],nightmare:[0,3,5,6,8,9,27,35,38,39,4,25,18,37,30,36]}};
+const LN={easy:"Easy",medium:"Medium",nightmare:"Nightmare"};
+const gen=(g,l)=>{const G=g==1?G1:G8;return sh([...new Set(LV[g][l])]).slice(0,10).map(i=>G[i]())};
+const app=document.getElementById('app');
+let S={};
+function levels(g){
+ app.innerHTML=`<button class="btn alt" id="bk" style="width:auto;padding:8px 16px">Back</button><h2 style="margin-top:14px">${BANK[g].icon} ${BANK[g].name}</h2><p class="muted">Pick a level. Harder levels give more stars but fewer hearts.</p><div class="grades">${[['easy','🌱','Warm-up problems · 5 hearts · ×1 stars'],['medium','🔥','Contest-style problems · 4 hearts · ×2 stars'],['nightmare','💀','The hardest problems · 3 hearts · ×3 stars']].map(x=>`<button class="card grade" data-l="${x[0]}"><span class="ic">${x[1]}</span><span><b>${LN[x[0]]}</b>${x[2]}</span></button>`).join('')}</div>`;
+ document.getElementById('bk').onclick=home;
+ app.querySelectorAll('.grade').forEach(b=>b.onclick=()=>start(g,b.dataset.l));
+}
+function home(){
+ app.innerHTML=`<h1>Olympiad Quest</h1>
+ <p class="muted">Contest-style practice for SIMOC and SASMO. 80+ problem types in 3 levels (Easy, Medium, Nightmare), modelled on SASMO, SIMOC, IJMO and AMO contests, with new numbers every round. A wrong answer shows you how to solve it.</p>
+ <div class="grades">${Object.keys(BANK).map(g=>`<button class="card grade" data-g="${g}"><span class="ic">${BANK[g].icon}</span><span><b>${BANK[g].name}</b>${g==1?'Patterns, logic, counting, money, puzzles':'Number theory, algebra, geometry, counting'}</span></button>`).join('')}</div>`;
+ app.querySelectorAll('.grade').forEach(b=>b.onclick=()=>levels(b.dataset.g));
+}
+function start(g,l){
+ S={g,l,m:{easy:1,medium:2,nightmare:3}[l],qs:gen(g,l),i:0,stars:0,hearts:{easy:5,medium:4,nightmare:3}[l],streak:0,best:0,missed:[],retry:false,total:10};
+ show();
+}
+function show(){
+ const q=S.qs[S.i];
+ app.innerHTML=`<div class="hud"><span>${'❤️'.repeat(S.hearts)||'💔'}</span><span>🔥 ${S.streak}</span><span>⭐ ${S.stars}</span></div>
+ <div class="bar" aria-hidden="true"><i style="width:${S.i/S.qs.length*100}%"></i></div>
+ <div class="muted">${S.retry?'Retry round':BANK[S.g].name+' · '+LN[S.l]} · question ${S.i+1} of ${S.qs.length}</div>
+ <div class="card" id="qc"><div class="q">${q.q}</div>${q.v?`<div class="vis">${q.v}</div>`:''}
+ <div class="opts">${q.o.map((o,k)=>`<button class="opt" data-k="${k}">${o}</button>`).join('')}</div><div id="fb"></div></div>`;
+ app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(+b.dataset.k));
+}
+function answer(k){
+ const q=S.qs[S.i],ok=q.o[k]===q.a;
+ app.querySelectorAll('.opt').forEach((b,n)=>{b.disabled=true;if(q.o[n]===q.a)b.classList.add('ok');else if(n===k)b.classList.add('bad')});
+ const fb=document.getElementById('fb');
+ if(ok){
+  S.streak++;S.best=Math.max(S.best,S.streak);
+  const gain=(1+(S.streak>=3?1:0))*S.m;S.stars+=gain;
+  fb.innerHTML=`<div class="good">Correct! +${gain} ⭐${S.streak>=3?' Streak bonus!':''}</div><div class="row"><button class="btn" id="nx">Next</button></div>`;
+ }else{
+  S.streak=0;S.hearts--;
+  if(!S.retry)S.missed.push(q);
+  document.getElementById('qc').classList.add('shake');
+  fb.innerHTML=`<div class="tut"><h3>Not quite. Here is how to solve it:</h3><ol>${q.s.map(x=>`<li>${x}</li>`).join('')}</ol><div class="tip">💡 ${q.t}</div><b>Answer: ${q.a}</b></div><div class="row"><button class="btn" id="nx">I understand, continue</button></div>`;
+ }
+ document.getElementById('nx').onclick=next;
+ document.getElementById('nx').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function next(){
+ if(S.hearts<=0)return end(false);
+ S.i++;
+ if(S.i>=S.qs.length){
+  if(!S.retry&&S.missed.length){S.retry=true;S.qs=sh(S.missed).map(q=>({...q,o:sh(q.o)}));S.i=0;
+   app.innerHTML=`<div class="card"><h2>Retry round 🔁</h2><p>You just learned ${S.qs.length} new ${S.qs.length>1?'tricks':'trick'}. Try those questions again!</p><button class="btn" id="go">Start retry</button></div>`;
+   document.getElementById('go').onclick=show;return}
+  return end(true);
+ }
+ show();
+}
+function end(win){
+ const r=S.stars/(S.total*1.5*S.m);
+ const rank=!win?'Keep going, explorer':r>.7?'Math champion':r>.4?'Rising star':'Brave explorer';
+ app.innerHTML=`<div class="card" style="text-align:center"><div class="stars">${win?'🏆':'💪'}</div><h2>${win?'Round complete!':'Out of hearts'}</h2>
+ <p class="big" style="font-size:1.5rem">${rank}</p><p>⭐ ${S.stars} stars · 🔥 best streak ${S.best}</p>
+ <p class="muted">${win?'Come back and play again. Questions are shuffled every time.':'Every mistake teaches something. Read the tutorials again and have another go.'}</p>
+ <div class="row"><button class="btn" id="again">Play again</button><button class="btn alt" id="hm">Change grade</button></div></div>`;
+ document.getElementById('again').onclick=()=>start(S.g,S.l);
+ document.getElementById('hm').onclick=home;
+}
+home();
+</script>
+</body>
+</html>
